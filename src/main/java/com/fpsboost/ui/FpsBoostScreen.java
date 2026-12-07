@@ -1,0 +1,188 @@
+package com.fpsboost.ui;
+
+import com.fpsboost.client.Optimizer;
+import com.fpsboost.config.FpsConfig;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+
+import java.util.function.Consumer;
+
+/** Lunar-style dark panel: header, tab sidebar, option page. Built only from buttons (stable API). */
+public class FpsBoostScreen extends Screen {
+    private static final int ACCENT = 0xFF4F8CFF;
+    private static final int PANEL = 0xEE14161C;
+    private static final int SIDEBAR = 0xFF0E1015;
+
+    private static final String[] TABS = {"Performance", "Visual", "Overlay", "Zoom"};
+    private static int currentTab = 0;
+
+    private static final int[] FPS_STEPS = {30, 60, 90, 120, 144, 165, 240, 260};
+    private static final int[] IDLE_STEPS = {5, 10, 15, 20, 30, 60};
+    private static final int[] TARGET_STEPS = {30, 45, 60, 90, 120};
+    private static final int[] MINVIEW_STEPS = {4, 6, 8, 10, 12};
+    private static final int[] TEXTURE_STEPS = {4, 2, 0};      // mipmap levels: Standard, Low, Ultra Low
+    private static final int[] BLEND_STEPS = {0, 1, 2, 4};
+    private static final int[] ZOOM_STEPS = {30, 40, 50};
+
+    private final Screen parent;
+    private final FpsConfig cfg = FpsConfig.get();
+
+    private int px, py, pw, ph, bh = 20, rowH = 24;
+
+    public FpsBoostScreen(Screen parent) {
+        super(Text.literal("FPS Boost"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        pw = Math.min(400, width - 16);
+        ph = Math.min(240, height - 16);
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        rebuild();
+    }
+
+    private void rebuild() {
+        clearChildren();
+        rowH = Math.max(18, Math.min(24, (ph - 40 - 34) / 5));
+        bh = rowH - 4;
+
+        // Sidebar tabs
+        int sx = px + 8, sw = 90, y = py + 40;
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            String label = (i == currentTab ? "> " : "") + TABS[i];
+            addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> { currentTab = idx; rebuild(); })
+                    .dimensions(sx, y + i * rowH, sw, bh).build());
+        }
+
+        int ox = px + 108, ow = pw - 116, half = (ow - 4) / 2, oy = py + 40;
+        int row = 0;
+
+        switch (currentTab) {
+            case 0 -> { // Performance
+                int third = (ow - 8) / 3;
+                addDrawableChild(ButtonWidget.builder(Text.literal("Max FPS"), b -> { cfg.presetMaxFps(); rebuild(); })
+                        .dimensions(ox, oy, third, bh).build());
+                addDrawableChild(ButtonWidget.builder(Text.literal("Balanced"), b -> { cfg.presetBalanced(); rebuild(); })
+                        .dimensions(ox + third + 4, oy, third, bh).build());
+                addDrawableChild(ButtonWidget.builder(Text.literal("CPU Saver"), b -> { cfg.presetCpuSaver(); rebuild(); })
+                        .dimensions(ox + 2 * (third + 4), oy, third, bh).build());
+                row++;
+
+                cycle(ox, oy + row * rowH, half, "Max FPS: " + (cfg.maxFps >= 260 ? "Unlimited" : cfg.maxFps),
+                        () -> cfg.maxFps = next(FPS_STEPS, cfg.maxFps));
+                cycle(ox + half + 4, oy + row * rowH, half, "Idle FPS: " + cfg.unfocusedFps,
+                        () -> cfg.unfocusedFps = next(IDLE_STEPS, cfg.unfocusedFps));
+                row++;
+
+                toggle(ox, oy + row * rowH, half, "Throttle idle", cfg.throttleWhenUnfocused, v -> cfg.throttleWhenUnfocused = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "VSync off", cfg.disableVsync, v -> cfg.disableVsync = v);
+                row++;
+
+                toggle(ox, oy + row * rowH, half, "Shader guard", cfg.guardEnabled, v -> cfg.guardEnabled = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Target: " + cfg.guardTargetFps + " FPS",
+                        () -> cfg.guardTargetFps = next(TARGET_STEPS, cfg.guardTargetFps));
+                row++;
+
+                cycle(ox, oy + row * rowH, ow, "Guard min view dist: " + cfg.guardMinViewDistance + " chunks",
+                        () -> cfg.guardMinViewDistance = next(MINVIEW_STEPS, cfg.guardMinViewDistance));
+            }
+            case 1 -> { // Visual
+                cycle(ox, oy + row * rowH, half, "Texture: " + textureName(cfg.mipmaps),
+                        () -> cfg.mipmaps = next(TEXTURE_STEPS, cfg.mipmaps, true));
+                toggle(ox + half + 4, oy + row * rowH, half, "Min particles", cfg.minimalParticles, v -> cfg.minimalParticles = v);
+                row++;
+
+                toggle(ox, oy + row * rowH, half, "No clouds", cfg.noClouds, v -> cfg.noClouds = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "No ent. shadows", cfg.noEntityShadows, v -> cfg.noEntityShadows = v);
+                row++;
+
+                cycle(ox, oy + row * rowH, half, "Entity dist: " + cfg.entityDistancePercent + "%",
+                        () -> cfg.entityDistancePercent = cfg.entityDistancePercent <= 50 ? 100 : cfg.entityDistancePercent - 25);
+                cycle(ox + half + 4, oy + row * rowH, half, "Biome blend: " + cfg.biomeBlend,
+                        () -> cfg.biomeBlend = next(BLEND_STEPS, cfg.biomeBlend));
+            }
+            case 2 -> { // Overlay
+                toggle(ox, oy + row * rowH, half, "FPS", cfg.showFpsHud, v -> cfg.showFpsHud = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "Coordinates", cfg.showCoords, v -> cfg.showCoords = v);
+                row++;
+                toggle(ox, oy + row * rowH, half, "Ping", cfg.showPing, v -> cfg.showPing = v);
+            }
+            case 3 -> { // Zoom
+                toggle(ox, oy + row * rowH, half, "Zoom", cfg.zoomEnabled, v -> cfg.zoomEnabled = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Zoom FOV: " + cfg.zoomFov,
+                        () -> cfg.zoomFov = next(ZOOM_STEPS, cfg.zoomFov));
+            }
+            default -> { }
+        }
+
+        // Footer
+        int fy = py + ph - 28;
+        addDrawableChild(ButtonWidget.builder(Text.literal("Apply"), b -> {
+            FpsConfig.save();
+            Optimizer.applyAll(client);
+        }).dimensions(px + pw - 168, fy, 76, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Close"), b -> close())
+                .dimensions(px + pw - 88, fy, 76, 20).build());
+    }
+
+    private static String textureName(int mip) {
+        if (mip >= 4) return "Standard";
+        if (mip >= 1) return "Low";
+        return "Ultra Low";
+    }
+
+    private void toggle(int x, int y, int w, String label, boolean value, Consumer<Boolean> setter) {
+        addDrawableChild(ButtonWidget.builder(Text.literal(label + ": " + (value ? "ON" : "OFF")),
+                b -> { setter.accept(!value); rebuild(); })
+                .dimensions(x, y, w, bh).build());
+    }
+
+    private void cycle(int x, int y, int w, String label, Runnable action) {
+        addDrawableChild(ButtonWidget.builder(Text.literal(label), b -> { action.run(); rebuild(); })
+                .dimensions(x, y, w, bh).build());
+    }
+
+    /** Next value in an ascending list, wrapping around. */
+    private static int next(int[] steps, int cur) {
+        for (int s : steps) if (s > cur) return s;
+        return steps[0];
+    }
+
+    /** Next value in a list ordered by priority (not ascending), wrapping around. */
+    private static int next(int[] steps, int cur, boolean ordered) {
+        for (int i = 0; i < steps.length; i++) {
+            if (steps[i] == cur) return steps[(i + 1) % steps.length];
+        }
+        return steps[0];
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        ctx.fill(0, 0, width, height, 0xAA000000); // dim only, no blur
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        renderBackground(ctx, mouseX, mouseY, delta);
+        ctx.fill(px, py, px + pw, py + ph, PANEL);
+        ctx.fill(px, py, px + pw, py + 30, SIDEBAR);
+        ctx.fill(px, py + 30, px + pw, py + 32, ACCENT);
+        ctx.fill(px, py + 32, px + 104, py + ph, SIDEBAR);
+
+        ctx.drawTextWithShadow(textRenderer, "FPS BOOST", px + 10, py + 11, ACCENT);
+        ctx.drawTextWithShadow(textRenderer, "v1.1", px + pw - 30, py + 11, 0xFF8A8F9C);
+
+        super.render(ctx, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public void close() {
+        FpsConfig.save();
+        client.setScreen(parent);
+    }
+}
