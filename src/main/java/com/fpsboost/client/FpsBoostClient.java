@@ -31,6 +31,7 @@ public class FpsBoostClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         FpsConfig.load();
+        MusicPlayer.init();
 
         openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.fpsboost.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.MISC));
@@ -40,6 +41,7 @@ public class FpsBoostClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             Optimizer.tick(client);
             Optimizer.guardTick(client);
+            MusicPlayer.tick(client);
             zoomTick(client);
             while (openKey.wasPressed()) {
                 client.setScreen(new FpsBoostScreen(client.currentScreen));
@@ -91,6 +93,7 @@ public class FpsBoostClient implements ClientModInitializer {
             if (cfg.showCps) lines.add("CPS " + PvpHud.leftCps() + " | " + PvpHud.rightCps());
             if (cfg.showCombo) lines.add("Combo " + PvpHud.combo);
             if (cfg.showTarget) PvpHud.drawTarget(context, mc);
+            MusicPlayer.drawLyrics(context, mc);
             if (lines.isEmpty()) return;
 
             int w = 0;

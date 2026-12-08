@@ -47,6 +47,14 @@ public class FpsConfig {
     public boolean texItems = true;
     public boolean texEntities = true;
     public int texFactor = 2;                // 2 = half resolution, 4 = quarter
+    public int texProfile = 0;               // 0 FPS, 1 CPVP, 2 SwordPvP, 3 Custom
+    public boolean texLowFire = true;        // shorter fire overlay (PvP)
+
+    // Music + lyrics
+    public String musicTrack = "";
+    public int musicVolume = 60;             // 0..100
+    public boolean musicLoop = true;
+    public boolean lyricsEnabled = true;
 
     // Shader companion
     public String shaderPack = "";

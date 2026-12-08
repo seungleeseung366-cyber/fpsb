@@ -1,6 +1,7 @@
 package com.fpsboost.ui;
 
 import com.fpsboost.client.Optimizer;
+import com.fpsboost.client.MusicPlayer;
 import com.fpsboost.client.ShaderLite;
 import com.fpsboost.client.TexturePackBuilder;
 import com.fpsboost.config.FpsConfig;
@@ -18,7 +19,7 @@ public class FpsBoostScreen extends Screen {
     private static final int PANEL = 0xEE14161C;
     private static final int SIDEBAR = 0xFF0E1015;
 
-    private static final String[] TABS = {"Performance", "Visual", "Texture", "Overlay", "PvP", "Zoom", "Shaders"};
+    private static final String[] TABS = {"Performance", "Visual", "Texture", "Overlay", "PvP", "Zoom", "Shaders", "Music"};
     private static int currentTab = 0;
 
     private static final int[] FPS_STEPS = {30, 60, 90, 120, 144, 165, 240, 260};
@@ -34,6 +35,7 @@ public class FpsBoostScreen extends Screen {
 
     private int px, py, pw, ph, bh = 20, rowH = 24;
     private List<String> packs = List.of();
+    private List<String> tracks = List.of();
 
     private static String shorten(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max - 3) + "...";
@@ -47,7 +49,7 @@ public class FpsBoostScreen extends Screen {
     @Override
     protected void init() {
         pw = Math.min(400, width - 16);
-        ph = Math.min(240, height - 16);
+        ph = Math.min(262, height - 16);
         px = (width - pw) / 2;
         py = (height - ph) / 2;
         rebuild();
@@ -55,7 +57,7 @@ public class FpsBoostScreen extends Screen {
 
     private void rebuild() {
         clearChildren();
-        rowH = Math.max(18, Math.min(24, (ph - 40 - 34) / 7));
+        rowH = Math.max(18, Math.min(24, (ph - 40 - 34) / 8));
         bh = rowH - 4;
 
         // Sidebar tabs
@@ -114,7 +116,10 @@ public class FpsBoostScreen extends Screen {
                 cycle(ox + half + 4, oy + row * rowH, half, "Biome blend: " + cfg.biomeBlend,
                         () -> cfg.biomeBlend = next(BLEND_STEPS, cfg.biomeBlend));
             }
-            case 2 -> { // Texture pack generator
+            case 2 -> { // Texture profiles
+                cycle(ox, oy + row * rowH, ow, "Profil: " + TexturePackBuilder.profileName(cfg.texProfile),
+                        () -> { cfg.texProfile = (cfg.texProfile + 1) % 4; TexturePackBuilder.applyPreset(cfg); });
+                row++;
                 toggle(ox, oy + row * rowH, half, "Blocks", cfg.texBlocks, v -> cfg.texBlocks = v);
                 toggle(ox + half + 4, oy + row * rowH, half, "Items", cfg.texItems, v -> cfg.texItems = v);
                 row++;
@@ -122,8 +127,9 @@ public class FpsBoostScreen extends Screen {
                 cycle(ox + half + 4, oy + row * rowH, half, "Scale: 1/" + cfg.texFactor,
                         () -> cfg.texFactor = cfg.texFactor >= 4 ? 2 : 4);
                 row++;
-                cycle(ox, oy + row * rowH, ow, "Generate low-res pack",
-                        () -> TexturePackBuilder.generate(client, cfg.texFactor, cfg.texBlocks, cfg.texItems, cfg.texEntities));
+                toggle(ox, oy + row * rowH, half, "Low fire", cfg.texLowFire, v -> cfg.texLowFire = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Generate",
+                        () -> TexturePackBuilder.generate(client, cfg));
             }
             case 3 -> { // Overlay
                 toggle(ox, oy + row * rowH, half, "FPS", cfg.showFpsHud, v -> cfg.showFpsHud = v);
@@ -157,6 +163,26 @@ public class FpsBoostScreen extends Screen {
                 row++;
                 cycle(ox, oy + row * rowH, half, "Restore asli", () -> ShaderLite.restore(cfg.shaderPack));
                 cycle(ox + half + 4, oy + row * rowH, half, "Slim copy", () -> ShaderLite.slimCopy(cfg.shaderPack));
+            }
+            case 7 -> { // Music + lyrics
+                tracks = MusicPlayer.listTracks();
+                if (!tracks.isEmpty() && !tracks.contains(cfg.musicTrack)) cfg.musicTrack = tracks.get(0);
+                String tl = tracks.isEmpty() ? "Belum ada lagu (.ogg)" : "Lagu: " + shorten(cfg.musicTrack, 26);
+                cycle(ox, oy + row * rowH, ow, tl, () -> {
+                    if (tracks.isEmpty()) return;
+                    int i = tracks.indexOf(cfg.musicTrack);
+                    cfg.musicTrack = tracks.get((i + 1) % tracks.size());
+                });
+                row++;
+                cycle(ox, oy + row * rowH, half, "Play / Pause", () -> MusicPlayer.togglePlay(cfg.musicTrack));
+                cycle(ox + half + 4, oy + row * rowH, half, "Stop", MusicPlayer::stop);
+                row++;
+                toggle(ox, oy + row * rowH, half, "Lirik", cfg.lyricsEnabled, v -> cfg.lyricsEnabled = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Volume: " + cfg.musicVolume + "%",
+                        () -> cfg.musicVolume = cfg.musicVolume >= 100 ? 20 : cfg.musicVolume + 20);
+                row++;
+                toggle(ox, oy + row * rowH, half, "Loop", cfg.musicLoop, v -> cfg.musicLoop = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Lagu berikut", MusicPlayer::next);
             }
             default -> { }
         }
@@ -216,12 +242,18 @@ public class FpsBoostScreen extends Screen {
         ctx.fill(px, py + 32, px + 104, py + ph, SIDEBAR);
 
         ctx.drawTextWithShadow(textRenderer, "FPS BOOST", px + 10, py + 11, ACCENT);
-        ctx.drawTextWithShadow(textRenderer, "v1.2", px + pw - 30, py + 11, 0xFF8A8F9C);
+        ctx.drawTextWithShadow(textRenderer, "v1.3", px + pw - 30, py + 11, 0xFF8A8F9C);
 
         if (currentTab == 2) {
-            int tx = px + 108, ty = py + 40 + 3 * rowH + 4;
+            int tx = px + 108, ty = py + 40 + 4 * rowH + 4;
             ctx.drawTextWithShadow(textRenderer, TexturePackBuilder.status, tx, ty, 0xFF8A8F9C);
             ctx.drawTextWithShadow(textRenderer, "Lalu aktifkan di Options > Resource Packs", tx, ty + 11, 0xFF8A8F9C);
+        }
+
+        if (currentTab == 7) {
+            int tx = px + 108, ty = py + 40 + 4 * rowH + 4;
+            ctx.drawTextWithShadow(textRenderer, MusicPlayer.status, tx, ty, 0xFF8A8F9C);
+            ctx.drawTextWithShadow(textRenderer, "Taruh .ogg + .lrc di folder fpsboost/music", tx, ty + 11, 0xFF8A8F9C);
         }
 
         if (currentTab == 6) {
