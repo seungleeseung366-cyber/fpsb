@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "fpsboost",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "name": "FPS Boost",
   "description": "Client-side FPS tuner: CPU saver, GPU uncap, and a custom launcher-style settings UI.",
   "authors": ["You"],

@@ -37,6 +37,20 @@ public class FpsConfig {
     public boolean showCoords = false;
     public boolean showPing = false;
 
+    // PvP companion (information only)
+    public boolean showCps = true;
+    public boolean showCombo = true;
+    public boolean showTarget = true;
+
+    // Texture pack generator
+    public boolean texBlocks = true;
+    public boolean texItems = true;
+    public boolean texEntities = true;
+    public int texFactor = 2;                // 2 = half resolution, 4 = quarter
+
+    // Shader companion
+    public String shaderPack = "";
+
     // Zoom (hold key)
     public boolean zoomEnabled = true;
     public int zoomFov = 30;                 // 30..50 (vanilla minimum FOV is 30)

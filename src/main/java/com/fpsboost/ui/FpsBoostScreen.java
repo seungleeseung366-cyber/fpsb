@@ -1,12 +1,15 @@
 package com.fpsboost.ui;
 
 import com.fpsboost.client.Optimizer;
+import com.fpsboost.client.ShaderLite;
+import com.fpsboost.client.TexturePackBuilder;
 import com.fpsboost.config.FpsConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 /** Lunar-style dark panel: header, tab sidebar, option page. Built only from buttons (stable API). */
@@ -15,7 +18,7 @@ public class FpsBoostScreen extends Screen {
     private static final int PANEL = 0xEE14161C;
     private static final int SIDEBAR = 0xFF0E1015;
 
-    private static final String[] TABS = {"Performance", "Visual", "Overlay", "Zoom"};
+    private static final String[] TABS = {"Performance", "Visual", "Texture", "Overlay", "PvP", "Zoom", "Shaders"};
     private static int currentTab = 0;
 
     private static final int[] FPS_STEPS = {30, 60, 90, 120, 144, 165, 240, 260};
@@ -30,6 +33,11 @@ public class FpsBoostScreen extends Screen {
     private final FpsConfig cfg = FpsConfig.get();
 
     private int px, py, pw, ph, bh = 20, rowH = 24;
+    private List<String> packs = List.of();
+
+    private static String shorten(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 3) + "...";
+    }
 
     public FpsBoostScreen(Screen parent) {
         super(Text.literal("FPS Boost"));
@@ -47,7 +55,7 @@ public class FpsBoostScreen extends Screen {
 
     private void rebuild() {
         clearChildren();
-        rowH = Math.max(18, Math.min(24, (ph - 40 - 34) / 5));
+        rowH = Math.max(18, Math.min(24, (ph - 40 - 34) / 7));
         bh = rowH - 4;
 
         // Sidebar tabs
@@ -106,16 +114,49 @@ public class FpsBoostScreen extends Screen {
                 cycle(ox + half + 4, oy + row * rowH, half, "Biome blend: " + cfg.biomeBlend,
                         () -> cfg.biomeBlend = next(BLEND_STEPS, cfg.biomeBlend));
             }
-            case 2 -> { // Overlay
+            case 2 -> { // Texture pack generator
+                toggle(ox, oy + row * rowH, half, "Blocks", cfg.texBlocks, v -> cfg.texBlocks = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "Items", cfg.texItems, v -> cfg.texItems = v);
+                row++;
+                toggle(ox, oy + row * rowH, half, "Entities", cfg.texEntities, v -> cfg.texEntities = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Scale: 1/" + cfg.texFactor,
+                        () -> cfg.texFactor = cfg.texFactor >= 4 ? 2 : 4);
+                row++;
+                cycle(ox, oy + row * rowH, ow, "Generate low-res pack",
+                        () -> TexturePackBuilder.generate(client, cfg.texFactor, cfg.texBlocks, cfg.texItems, cfg.texEntities));
+            }
+            case 3 -> { // Overlay
                 toggle(ox, oy + row * rowH, half, "FPS", cfg.showFpsHud, v -> cfg.showFpsHud = v);
                 toggle(ox + half + 4, oy + row * rowH, half, "Coordinates", cfg.showCoords, v -> cfg.showCoords = v);
                 row++;
                 toggle(ox, oy + row * rowH, half, "Ping", cfg.showPing, v -> cfg.showPing = v);
             }
-            case 3 -> { // Zoom
+            case 4 -> { // PvP companion
+                toggle(ox, oy + row * rowH, half, "CPS", cfg.showCps, v -> cfg.showCps = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "Combo", cfg.showCombo, v -> cfg.showCombo = v);
+                row++;
+                toggle(ox, oy + row * rowH, ow, "Target info (HP + jarak)", cfg.showTarget, v -> cfg.showTarget = v);
+            }
+            case 5 -> { // Zoom
                 toggle(ox, oy + row * rowH, half, "Zoom", cfg.zoomEnabled, v -> cfg.zoomEnabled = v);
                 cycle(ox + half + 4, oy + row * rowH, half, "Zoom FOV: " + cfg.zoomFov,
                         () -> cfg.zoomFov = next(ZOOM_STEPS, cfg.zoomFov));
+            }
+            case 6 -> { // Shaders companion
+                packs = ShaderLite.listPacks();
+                if (!packs.isEmpty() && !packs.contains(cfg.shaderPack)) cfg.shaderPack = packs.get(0);
+                String label = packs.isEmpty() ? "Tidak ada shaderpack" : "Pack: " + shorten(cfg.shaderPack, 26);
+                cycle(ox, oy + row * rowH, ow, label, () -> {
+                    if (packs.isEmpty()) return;
+                    int i = packs.indexOf(cfg.shaderPack);
+                    cfg.shaderPack = packs.get((i + 1) % packs.size());
+                });
+                row++;
+                cycle(ox, oy + row * rowH, half, "Lite", () -> ShaderLite.applyLite(cfg.shaderPack, false));
+                cycle(ox + half + 4, oy + row * rowH, half, "Ultra Lite", () -> ShaderLite.applyLite(cfg.shaderPack, true));
+                row++;
+                cycle(ox, oy + row * rowH, half, "Restore asli", () -> ShaderLite.restore(cfg.shaderPack));
+                cycle(ox + half + 4, oy + row * rowH, half, "Slim copy", () -> ShaderLite.slimCopy(cfg.shaderPack));
             }
             default -> { }
         }
@@ -175,7 +216,19 @@ public class FpsBoostScreen extends Screen {
         ctx.fill(px, py + 32, px + 104, py + ph, SIDEBAR);
 
         ctx.drawTextWithShadow(textRenderer, "FPS BOOST", px + 10, py + 11, ACCENT);
-        ctx.drawTextWithShadow(textRenderer, "v1.1", px + pw - 30, py + 11, 0xFF8A8F9C);
+        ctx.drawTextWithShadow(textRenderer, "v1.2", px + pw - 30, py + 11, 0xFF8A8F9C);
+
+        if (currentTab == 2) {
+            int tx = px + 108, ty = py + 40 + 3 * rowH + 4;
+            ctx.drawTextWithShadow(textRenderer, TexturePackBuilder.status, tx, ty, 0xFF8A8F9C);
+            ctx.drawTextWithShadow(textRenderer, "Lalu aktifkan di Options > Resource Packs", tx, ty + 11, 0xFF8A8F9C);
+        }
+
+        if (currentTab == 6) {
+            int tx = px + 108, ty = py + 40 + 3 * rowH + 4;
+            ctx.drawTextWithShadow(textRenderer, ShaderLite.status, tx, ty, 0xFF8A8F9C);
+            ctx.drawTextWithShadow(textRenderer, "Setelah Lite/Restore, reload shader (menu Shaders)", tx, ty + 11, 0xFF8A8F9C);
+        }
 
         super.render(ctx, mouseX, mouseY, delta);
     }

@@ -8,6 +8,9 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.ActionResult;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -62,10 +65,18 @@ public class FpsBoostClient implements ClientModInitializer {
                     return 1;
                 })));
 
-        // Overlay: FPS / coordinates / ping
+        // Combo counter: count our own attacks on living entities
+        AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+            if (world.isClient() && entity instanceof LivingEntity) PvpHud.onAttack();
+            return ActionResult.PASS;
+        });
+
+        // Overlay: FPS / coordinates / ping / PvP info
         HudElementRegistry.addLast(Identifier.of(MOD_ID, "overlay"), (context, tickCounter) -> {
             FpsConfig cfg = FpsConfig.get();
             MinecraftClient mc = MinecraftClient.getInstance();
+            PvpHud.pollClicks(mc);
+            PvpHud.tickCombo(mc);
             if (mc.options.hudHidden) return;
 
             List<String> lines = new ArrayList<>();
@@ -77,6 +88,9 @@ public class FpsBoostClient implements ClientModInitializer {
                 var entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
                 if (entry != null) lines.add(entry.getLatency() + " ms");
             }
+            if (cfg.showCps) lines.add("CPS " + PvpHud.leftCps() + " | " + PvpHud.rightCps());
+            if (cfg.showCombo) lines.add("Combo " + PvpHud.combo);
+            if (cfg.showTarget) PvpHud.drawTarget(context, mc);
             if (lines.isEmpty()) return;
 
             int w = 0;
