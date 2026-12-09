@@ -60,6 +60,7 @@ public final class TexturePackBuilder {
             cfg.texEntities = true;
             cfg.texFactor = 2;
             cfg.texLowFire = true;
+            cfg.texNoCrystalFx = (cfg.texProfile == 1);   // CPVP: no crystal explosion particles
         }
     }
 
@@ -70,10 +71,10 @@ public final class TexturePackBuilder {
         ResourceManager rm = client.getResourceManager();
         final int profile = Math.floorMod(cfg.texProfile, NAMES.length);
         final int factor = cfg.texFactor;
-        final boolean b = cfg.texBlocks, i = cfg.texItems, e = cfg.texEntities, fire = cfg.texLowFire;
+        final boolean b = cfg.texBlocks, i = cfg.texItems, e = cfg.texEntities, fire = cfg.texLowFire, fx = cfg.texNoCrystalFx;
         Thread t = new Thread(() -> {
             try {
-                int n = build(rm, profile, factor, b, i, e, fire);
+                int n = build(rm, profile, factor, b, i, e, fire, fx);
                 status = "Selesai: " + n + " tekstur (FPSBoost-" + NAMES[profile] + ".zip)";
             } catch (Throwable ex) {
                 status = "Gagal: " + ex.getMessage();
@@ -86,7 +87,7 @@ public final class TexturePackBuilder {
     }
 
     private static int build(ResourceManager rm, int profile, int f,
-                             boolean blocks, boolean items, boolean entities, boolean lowFire) throws Exception {
+                             boolean blocks, boolean items, boolean entities, boolean lowFire, boolean noFx) throws Exception {
         List<String> dirs = new ArrayList<>();
         if (blocks) dirs.add("textures/block");
         if (items) dirs.add("textures/item");
@@ -161,6 +162,26 @@ public final class TexturePackBuilder {
                     writePng(zos, p, clearTop(img));
                     Optional<Resource> meta = rm.getResource(id.withPath(p + ".mcmeta"));
                     if (meta.isPresent()) writeMeta(zos, p, meta.get());
+                    count++;
+                }
+            }
+
+            // Crystal FX off: blank the explosion + smoke particle sprites (crystal blasts use them)
+            if (noFx) {
+                List<String> fx = new ArrayList<>();
+                for (int n = 0; n < 16; n++) fx.add("explosion_" + n);
+                for (int n = 0; n < 12; n++) fx.add("big_smoke_" + n);
+                for (int n = 0; n < 8; n++) fx.add("generic_" + n);
+                for (String name : fx) {
+                    String p = "textures/particle/" + name + ".png";
+                    Optional<Resource> r = rm.getResource(Identifier.of("minecraft", p));
+                    if (r.isEmpty()) continue;
+                    BufferedImage img;
+                    try (InputStream in = r.get().getInputStream()) {
+                        img = ImageIO.read(in);
+                    }
+                    if (img == null) continue;
+                    writePng(zos, p, new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB));
                     count++;
                 }
             }

@@ -4,11 +4,11 @@
     unzip fpsboost-mod.zip && cd fpsboost
     bash build.sh
 
-Jar hasil build: `build/libs/fpsboost-1.3.0.jar` (bukan yang `-sources`).
+Jar hasil build: `build/libs/fpsboost-1.4.0.jar` (bukan yang `-sources`).
 Download dari panel Explorer Codespaces (klik kanan > Download).
 
 ## Pasang
-Taruh `fpsboost-1.3.0.jar` + Fabric API (1.21.11) di folder `mods` instance Fabric 1.21.11.
+Taruh `fpsboost-1.4.0.jar` + Fabric API (1.21.11) di folder `mods` instance Fabric 1.21.11.
 
 ## Pakai
 Right Shift atau ketik `/fpsboost` di chat. Config: `config/fpsboost.json`.

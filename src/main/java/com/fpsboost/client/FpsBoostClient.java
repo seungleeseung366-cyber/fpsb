@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.entity.player.PlayerEntity;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.ActionResult;
@@ -42,6 +44,7 @@ public class FpsBoostClient implements ClientModInitializer {
             Optimizer.tick(client);
             Optimizer.guardTick(client);
             MusicPlayer.tick(client);
+            PvpHud.tickJumpReset(client);
             zoomTick(client);
             while (openKey.wasPressed()) {
                 client.setScreen(new FpsBoostScreen(client.currentScreen));
@@ -66,6 +69,26 @@ public class FpsBoostClient implements ClientModInitializer {
                     mc.send(() -> mc.setScreen(new FpsBoostScreen(mc.currentScreen)));
                     return 1;
                 })));
+
+        // Combat crosshair: red square while aiming at another player (replaces the vanilla crosshair then)
+        HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, previous -> (context, tickCounter) -> {
+            FpsConfig cfg = FpsConfig.get();
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (cfg.combatCrosshair && mc.player != null
+                    && mc.targetedEntity instanceof PlayerEntity target && target != mc.player) {
+                int cx = mc.getWindow().getScaledWidth() / 2;
+                int cy = mc.getWindow().getScaledHeight() / 2;
+                int s = 6;
+                int red = 0xFFFF3B3B;
+                context.fill(cx - s, cy - s, cx + s + 1, cy - s + 1, red);
+                context.fill(cx - s, cy + s, cx + s + 1, cy + s + 1, red);
+                context.fill(cx - s, cy - s, cx - s + 1, cy + s + 1, red);
+                context.fill(cx + s, cy - s, cx + s + 1, cy + s + 1, red);
+                context.fill(cx - 1, cy - 1, cx + 2, cy + 2, red);
+            } else {
+                previous.render(context, tickCounter);
+            }
+        });
 
         // Combo counter: count our own attacks on living entities
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
@@ -92,7 +115,10 @@ public class FpsBoostClient implements ClientModInitializer {
             }
             if (cfg.showCps) lines.add("CPS " + PvpHud.leftCps() + " | " + PvpHud.rightCps());
             if (cfg.showCombo) lines.add("Combo " + PvpHud.combo);
+            if (cfg.showJumpReset) lines.add("JR " + PvpHud.jrSuccess + "/" + PvpHud.jrTotal);
             if (cfg.showTarget) PvpHud.drawTarget(context, mc);
+            if (cfg.showJumpReset) PvpHud.drawJumpReset(context, mc);
+            if (cfg.showDetector) PvpHud.drawDetector(context, mc, cfg.detectorRange);
             MusicPlayer.drawLyrics(context, mc);
             if (lines.isEmpty()) return;
 

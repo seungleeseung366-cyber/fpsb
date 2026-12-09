@@ -29,6 +29,7 @@ public class FpsBoostScreen extends Screen {
     private static final int[] TEXTURE_STEPS = {4, 2, 0};      // mipmap levels: Standard, Low, Ultra Low
     private static final int[] BLEND_STEPS = {0, 1, 2, 4};
     private static final int[] ZOOM_STEPS = {30, 40, 50};
+    private static final int[] RANGE_STEPS = {8, 12, 16, 24, 32};
 
     private final Screen parent;
     private final FpsConfig cfg = FpsConfig.get();
@@ -128,7 +129,9 @@ public class FpsBoostScreen extends Screen {
                         () -> cfg.texFactor = cfg.texFactor >= 4 ? 2 : 4);
                 row++;
                 toggle(ox, oy + row * rowH, half, "Low fire", cfg.texLowFire, v -> cfg.texLowFire = v);
-                cycle(ox + half + 4, oy + row * rowH, half, "Generate",
+                toggle(ox + half + 4, oy + row * rowH, half, "Crystal FX off", cfg.texNoCrystalFx, v -> cfg.texNoCrystalFx = v);
+                row++;
+                cycle(ox, oy + row * rowH, ow, "Generate pack",
                         () -> TexturePackBuilder.generate(client, cfg));
             }
             case 3 -> { // Overlay
@@ -141,7 +144,14 @@ public class FpsBoostScreen extends Screen {
                 toggle(ox, oy + row * rowH, half, "CPS", cfg.showCps, v -> cfg.showCps = v);
                 toggle(ox + half + 4, oy + row * rowH, half, "Combo", cfg.showCombo, v -> cfg.showCombo = v);
                 row++;
-                toggle(ox, oy + row * rowH, ow, "Target info (HP + jarak)", cfg.showTarget, v -> cfg.showTarget = v);
+                toggle(ox, oy + row * rowH, half, "Target info", cfg.showTarget, v -> cfg.showTarget = v);
+                toggle(ox + half + 4, oy + row * rowH, half, "Combat crosshair", cfg.combatCrosshair, v -> cfg.combatCrosshair = v);
+                row++;
+                toggle(ox, oy + row * rowH, half, "Range detector", cfg.showDetector, v -> cfg.showDetector = v);
+                cycle(ox + half + 4, oy + row * rowH, half, "Range: " + cfg.detectorRange + "m",
+                        () -> cfg.detectorRange = next(RANGE_STEPS, cfg.detectorRange));
+                row++;
+                toggle(ox, oy + row * rowH, ow, "Jump reset tracker", cfg.showJumpReset, v -> cfg.showJumpReset = v);
             }
             case 5 -> { // Zoom
                 toggle(ox, oy + row * rowH, half, "Zoom", cfg.zoomEnabled, v -> cfg.zoomEnabled = v);
@@ -242,10 +252,10 @@ public class FpsBoostScreen extends Screen {
         ctx.fill(px, py + 32, px + 104, py + ph, SIDEBAR);
 
         ctx.drawTextWithShadow(textRenderer, "FPS BOOST", px + 10, py + 11, ACCENT);
-        ctx.drawTextWithShadow(textRenderer, "v1.3", px + pw - 30, py + 11, 0xFF8A8F9C);
+        ctx.drawTextWithShadow(textRenderer, "v1.4", px + pw - 30, py + 11, 0xFF8A8F9C);
 
         if (currentTab == 2) {
-            int tx = px + 108, ty = py + 40 + 4 * rowH + 4;
+            int tx = px + 108, ty = py + 40 + 5 * rowH + 4;
             ctx.drawTextWithShadow(textRenderer, TexturePackBuilder.status, tx, ty, 0xFF8A8F9C);
             ctx.drawTextWithShadow(textRenderer, "Lalu aktifkan di Options > Resource Packs", tx, ty + 11, 0xFF8A8F9C);
         }
